@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>لعبة برا السالفة</title>
+    <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* إعدادات إلزامية لمنع تحديث الصفحة عند السحب */
+        body {
+            margin: 0;
+            padding: 0;
+            overscroll-behavior-y: contain;
+            touch-action: pan-x pan-y;
+            font-family: 'Tajawal', sans-serif;
+            background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%);
+            color: #333;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* جزيئات متحركة للخلفية */
+        .particles { position: absolute; width: 100%; height: 100%; z-index: -1; overflow: hidden; }
+        .particle {
+            position: absolute; border-radius: 50%;
+            background: rgba(255, 255, 255, 0.4);
+            animation: float 15s infinite ease-in-out alternate;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0) translateX(0); }
+            100% { transform: translateY(-100px) translateX(50px); }
+        }
+
+        /* التنسيقات العامة للحاويات */
+        .screen {
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            width: 90%; max-width: 400px; height: 100%; text-align: center;
+        }
+        .active-screen { display: flex; animation: fadeIn 0.5s; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+
+        /* نصوص النيون والأسماء */
+        .neon-title {
+            font-size: 3rem; font-weight: 900; color: #fff; margin-bottom: 0;
+            text-shadow: 0 0 10px #ff00ff, 0 0 20px #ff00ff, 0 0 40px #ff00ff;
+        }
+        .sub-title { font-size: 1.2rem; font-weight: 700; margin-top: 5px; color: #333; }
+        
+        /* الأزرار والمدخلات */
+        button {
+            background: #fff; border: 2px solid #333; border-radius: 15px;
+            padding: 15px 30px; margin: 10px; font-size: 1.2rem; font-family: 'Tajawal';
+            font-weight: bold; cursor: pointer; transition: 0.2s; box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            width: 100%;
+        }
+        button:active { transform: scale(0.95); }
+        button:disabled { background: #ccc; cursor: not-allowed; opacity: 0.7; }
+        
+        input {
+            padding: 15px; border-radius: 10px; border: 2px solid #fff;
+            width: 90%; font-size: 1.1rem; text-align: center; margin: 10px; font-family: 'Tajawal';
+        }
+
+        /* زر النقاط العلوي */
+        #scoreToggleBtn {
+            position: absolute; top: 10px; left: 10px; padding: 5px 15px; font-size: 0.9rem;
+            background: #333; color: #fff; width: auto; z-index: 100;
+        }
+
+        /* لوحة النقاط */
+        #scoreBoardOverlay {
+            display: none; position: absolute; top: 50px; left: 10px; background: rgba(255,255,255,0.9);
+            padding: 10px; border-radius: 10px; border: 2px solid #333; z-index: 100; min-width: 150px;
+        }
+
+        /* شريط التحميل */
+        .loader-bar { width: 100%; height: 10px; background: #ddd; border-radius: 5px; overflow: hidden; margin: 20px 0; }
+        .loader-fill { height: 100%; background: #ff00ff; width: 0%; transition: width 1s linear; }
+
+        /* الدردشة */
+        #chatBox { height: 100px; overflow-y: auto; background: rgba(255,255,255,0.5); width: 100%; border-radius: 10px; padding: 5px; font-size: 0.9rem; margin-top: 10px; }
+
+        /* الأسماء وقت التصويت وكشف النتيجة */
+        .vote-btn { background: #e0f7fa; color: #006064; }
+        .timer-text { font-size: 2rem; font-weight: bold; }
+        .timer-danger { color: red; animation: pulse 0.5s infinite alternate; }
+
+        @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+        
+        /* كشف برا السالفة */
+        .shuffling-name { font-size: 2.5rem; color: #333; transition: 0.1s; }
+        .revealed-spy { 
+            font-size: 3.5rem; color: #fff; 
+            text-shadow: 0 0 10px #ff0000, 0 0 20px #ff0000; animation: fadeIn 0.5s;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="particles" id="particles"></div>
+
+    <button id="scoreToggleBtn">النقاط 🏆</button>
+    <div id="scoreBoardOverlay"></div>
+
+    <div id="screen-menu" class="screen active-screen">
+        <h1 class="neon-title">al_witify</h1>
+        <div class="sub-title">لعبة برا السالفة</div>
+        <br>
+        <button onclick="createRoom()">إنشاء غرفة</button>
+        <button onclick="showJoinRoom()">البحث عن غرفة</button>
+        
+        <div style="font-size: 0.85rem; margin-top: 20px; text-align: right; background: rgba(255,255,255,0.6); padding: 10px; border-radius: 10px;">
+            <b>قواعد اللعبة:</b><br>
+            - لاعب واحد  "برا السالفة" والبقية يدرون بالموضوع.<br>
+            - اسألوا بعضكم بذكاء حتى 
+            تكمشون اللي برا السالفة بدون ما تحرگون الموضوع!<br>
+            <b>النقاط:</b><br>
+            - 100 نقطة اذا عرفت اللي برا السالفة.<br>
+            - 100 نقطة للي برا السالفة اذا عرف الموضوع.<br>
+            - 50 نقطة للي برا السالفة عن كل شخص يصوت عليه بالغلط.<br>
+            <span style="color: red; font-weight: bold;">(يجب أن تحتوي الغرفة على ٣ لاعبين كحد أقل للبدء)</span>
+        </div>
+    </div>
+
+    <div id="screen-join" class="screen">
+        <h2>أدخل رمز الغرفة</h2>
+        <input type="text" id="roomIdInput" placeholder="مثال: 1234" maxlength="4">
+        <button onclick="joinRoom()">انضمام</button>
+        <button onclick="switchScreen('screen-menu')">رجوع</button>
+    </div>
+
+    <div id="screen-lobby" class="screen">
+        <h2 id="roomCodeDisplay"></h2>
+        <input type="text" id="playerNameInput" placeholder="اكتب اسمك هنا">
+        <button id="readyBtn" onclick="toggleReady()">جاهز</button>
+        
+        <button id="hostStartBtn" style="display: none; background: #ffeb3b; border-color: #fbc02d; color: #000;" onclick="hostStartGame()">البدء</button>
+        
+        <div style="margin-top: 20px;">اللاعبون المنضمون: <span id="playerCount">1</span></div>
+        <div id="chatBox"></div>
+    </div>
+
+    <div id="screen-loading" class="screen">
+        <h2 id="loadingMsg">سنبدأ بعد...</h2>
+        <h1 id="loadingCount" class="neon-title">3</h1>
+        <div class="loader-bar"><div class="loader-fill" id="loaderFill"></div></div>
+    </div>
+
+    <div id="screen-categories" class="screen">
+        <h2>اختر فئة الموضوع</h2>
+        <div id="categoryButtons"></div>
+    </div>
+
+    <div id="screen-role" class="screen">
+        <h2>الموضوع هو:</h2>
+        <h1 class="neon-title" id="roleWord" style="color: yellow; text-shadow: 0 0 10px #ff9900;">...</h1>
+        <button onclick="confirmRole()">تمام</button>
+    </div>
+
+    <div id="screen-qa" class="screen">
+        <h2 style="font-size: 2rem; margin: 40px 0;" id="qaText">...</h2>
+        <button id="nextQABtn" onclick="nextQuestion()">متابعة</button>
+        <div id="hostOnlyMsg" style="color: red; font-size: 0.9rem; margin-top: 10px;"></div>
+    </div>
+
+    <div id="screen-pre-vote" class="screen">
+        <h2 style="color: purple;">هل توجد أسئلة تريدون مناقشتها بينكم أم ننتقل للتصويت؟</h2>
+        <button onclick="startVotingPhase()" id="startVoteBtn" style="display: none;">الانتقال للتصويت</button>
+        <div id="waitHostVoteMsg" style="font-size: 0.9rem;">بانتظار صاحب الغرفة لبدء التصويت...</div>
+    </div>
+
+    <div id="screen-voting" class="screen">
+        <div class="timer-text" id="voteTimer">20</div>
+        <h3>منو برا السالفة؟</h3>
+        <div id="voteButtons"></div>
+        <div id="voteStatus" style="font-size: 0.8rem; margin-top: 10px;"></div>
+        <div id="voteWarning" class="hidden" style="color: red; font-size: 0.8rem;">انتبه! إذا لم تصوت سيعتبر تصويتك خطأ!</div>
+    </div>
+
+    <div id="screen-reveal" class="screen">
+        <h2>اللي كان برا السالفة هو:</h2>
+        <div class="shuffling-name" id="revealedName">...</div>
+    </div>
+
+    <div id="screen-spy-guess" class="screen">
+        <h2>شنو هو الموضوع اللي جنتم تتحدثون عنه؟</h2>
+        <div id="spyGuessButtons"></div>
+        <h1 id="spyGuessResult" class="neon-title hidden" style="margin-top: 20px;"></h1>
+    </div>
+
+    <div id="screen-end" class="screen">
+        <h2>هل تريدون أن نكمل بنفس الفئة لو نغير؟</h2>
+        <button onclick="playAgain('same')">نكمل</button>
+        <button onclick="playAgain('change')">لا، خلي نغير</button>
+    </div>
+
+    <script>
+        /* ================= الأصوات التفاعلية (Web Audio API) ================= */
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            
+            if(type === 'click') { osc.type = 'sine'; osc.frequency.setValueAtTime(600, audioCtx.currentTime); gain.gain.setValueAtTime(0.1, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.1); }
+            else if(type === 'tick') { osc.type = 'triangle'; osc.frequency.setValueAtTime(800, audioCtx.currentTime); gain.gain.setValueAtTime(0.05, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.05); }
+            else if(type === 'reveal') { osc.type = 'square'; osc.frequency.setValueAtTime(300, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.5); gain.gain.setValueAtTime(0.2, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.5); }
+            else if(type === 'success') { osc.type = 'sine'; osc.frequency.setValueAtTime(400, audioCtx.currentTime); osc.frequency.setValueAtTime(600, audioCtx.currentTime + 0.1); gain.gain.setValueAtTime(0.2, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.3); }
+            else if(type === 'fail') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(300, audioCtx.currentTime); osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.4); gain.gain.setValueAtTime(0.2, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.4); }
+        }
+
+        /* ================= البيانات وقواعد اللعبة ================= */
+        // ملاحظة: يمكنك إضافة المزيد من الكلمات هنا لتصل إلى 50 في كل فئة
+        const gameData = {
+            'حيوانات': ['أسد', 'نمر', 'فيل', 'زرافة', 'قرد', 'غزال', 'حصان', 'كلب', 'قطة', 'دب'],
+            'خضروات': ['طماطم', 'خيار', 'جزر', 'بطاطا', 'بصل', 'ثوم', 'باذنجان', 'فلفل', 'خس', 'قرنبيط'],
+            /* التعديل هنا: إضافة ٣٠ لاعباً معروفاً لفئة كرة القدم */
+            'كرة قدم': ['ميسي', 'كريستيانو رونالدو', 'بيليه', 'مارادونا', 'زيدان', 'رونالدينيو', 'نيمار', 'مبابي', 'بنزيما', 'ليفاندوفسكي', 'دي بروين', 'محمد صلاح', 'رياض محرز', 'إبراهيموفيتش', 'كاكا', 'تشافي', 'إنييستا', 'راموس', 'بوفون', 'نوير', 'هالاند', 'سواريز', 'مودريتش', 'رونالدو الظاهرة', 'روبرتو كارلوس', 'مالديني', 'بيكهام', 'تيري هنري', 'روني', 'جيرارد'],
+            'جماد (اغراض)': ['كرسي', 'طاولة', 'تلفزيون', 'ثلاجة', 'ساعة', 'قلم', 'كتاب', 'هاتف', 'لابتوب', 'مفتاح'],
+            'شخصيات تاريخية': ['اينشتاين', 'نيوتن', 'ابن سينا', 'صدام حسين', 'الاسكندر', 'كليوباترا', 'غاندي', 'عمر المختار', 'خالد بن الوليد', 'هتلر'],
+            'قطع ملابس': ['قميص', 'بنطلون', 'حذاء', 'قبعة', 'نظارات', 'جاكيت', 'جوارب', 'ساعة يد', 'حزام', 'شال'],
+            'متنوع': [] // يتم دمجها برمجياً
+        };
+        // دمج المتنوع
+        for(let key in gameData) { if(key !== 'متنوع') gameData['متنوع'].push(...gameData[key]); }
+
+        const errorMessages = ['اهدئ حبيبي 🤫', 'هسة غير يكعد😐', 'هاي شلون سالفة هاي😒', 'يابا شسالفة 🙄', 'دكافي لخاطر النجف 😡', 'هاااا 🤣', 'مو كافي 😐', 'الله عليك كافي 😒', 'ترا والله صدك لحيت 😡', 'راح اطردك 😏'];
+
+        /* ================= المتغيرات العامة ================= */
+        let peer = null;
+        let connections = []; // للـ Host فقط
+        let conn = null; // للـ Client فقط
+        
+        let isHost = false;
+        let myId = '';
+        let myName = '';
+        let roomCode = '';
+        
+        // حالة اللعبة (موجودة عند الـ Host ويقوم بنشرها)
+        let gameState = {
+            players: [], // {id, name, ready, score, voteTarget, isSpy, hasConfirmedRole}
+            category: '',
+            secretWord: '',
+            spyId: '',
+            qaIndex: 0,
+            qaOrder: []
+        };
+
+        /* ================= دوال الواجهة الأساسية ================= */
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen'));
+            document.getElementById(screenId).classList.add('active-screen');
+            playSound('click');
+        }
+
+        // جزيئات الخلفية
+        const particlesContainer = document.getElementById('particles');
+        for(let i=0; i<15; i++) {
+            let p = document.createElement('div');
+            p.className = 'particle';
+            p.style.width = Math.random() * 30 + 10 + 'px';
+            p.style.height = p.style.width;
+            p.style.left = Math.random() * 100 + 'vw';
+            p.style.top = Math.random() * 100 + 'vh';
+            p.style.animationDuration = (Math.random() * 10 + 10) + 's';
+            particlesContainer.appendChild(p);
+        }
+
+        /* ================= شبكات PeerJS ================= */
+        function createRoom() {
+            roomCode = Math.floor(1000 + Math.random() * 9000).toString();
+            isHost = true;
+            initPeer(roomCode);
+        }
+
+        function showJoinRoom() { switchScreen('screen-join'); }
+
+        function joinRoom() {
+            roomCode = document.getElementById('roomIdInput').value;
+            if(roomCode.length !== 4) return alert("الرمز يجب أن يكون 4 أرقام");
+            isHost = false;
+            initPeer('client_' + Math.random().toString(36).substr(2, 5));
+        }
+
+        function initPeer(id) {
+            peer = new Peer(id);
+            peer.on('open', (id) => {
+                myId = id;
+                if(isHost) {
+                    setupHost();
+                    switchScreen('screen-lobby');
+                    document.getElementById('roomCodeDisplay').innerText = "رمز الغرفة: " + roomCode;
+                    addPlayer(myId, "المستضيف (أنت)");
+                } else {
+                    conn = peer.connect(roomCode);
+                    conn.on('open', () => {
+                        setupClient();
+                        switchScreen('screen-lobby');
+                        document.getElementById('roomCodeDisplay').innerText = "متصل بالغرفة: " + roomCode;
+                    });
+                }
+            });
+        }
+
+        /* ================= منطق المستضيف (Host) ================= */
+        function setupHost() {
+            peer.on('connection', (connection) => {
+                connections.push(connection);
+                connection.on('data', (data) => handleDataFromClient(connection.peer, data));
+                // إضافة اللاعب مبدئياً
+                addPlayer(connection.peer, "لاعب جديد");
+                broadcastChat("انضم لاعب جديد للغرفة");
+            });
+        }
+
+        function addPlayer(id, name) {
+            if(!gameState.players.find(p => p.id === id)) {
+                gameState.players.push({id: id, name: name, ready: false, score: 0, voteTarget: null, isSpy: false, hasConfirmedRole: false});
+                broadcastState();
+            }
+        }
+
+        function broadcastState() {
+            const stateToSend = JSON.stringify({ type: 'STATE_UPDATE', state: gameState });
+            connections.forEach(c => c.send(stateToSend));
+            updateLobbyUI();
+            updateScoreBoard();
+        }
+
+        function broadcastChat(msg) {
+            const chatMsg = JSON.stringify({ type: 'CHAT', msg: msg });
+            connections.forEach(c => c.send(chatMsg));
+            displayChat(msg);
+        }
+
+        function broadcastAction(action, data) {
+            const msg = JSON.stringify({ type: 'ACTION', action: action, data: data });
+            connections.forEach(c => c.send(msg));
+            handleAction(action, data); // Host ينفذها أيضاً
+        }
+
+        function handleDataFromClient(peerId, data) {
+            const parsed = JSON.parse(data);
+            let player = gameState.players.find(p => p.id === peerId);
+            
+            if(parsed.type === 'SET_NAME') {
+                player.name = parsed.name;
+                broadcastState();
+            } else if(parsed.type === 'SET_READY') {
+                player.ready = parsed.ready;
+                broadcastState();
+                checkAllReady();
+            } else if(parsed.type === 'VOTE_CAT') {
+                // تجميع تصويتات الفئات (مبسط: أول فئة تصل لأغلبية أو يختارها المضيف إذا تأخروا)
+                // للتسهيل في هذا الكود: اختيار الفئة يعتمد على أول ضغطة تصل (أو يمكن تطويرها لعدّ الأصوات)
+                startGameWithCategory(parsed.category);
+            } else if(parsed.type === 'CONFIRM_ROLE') {
+                player.hasConfirmedRole = true;
+                if(gameState.players.every(p => p.hasConfirmedRole)) {
+                    startQAPhase();
+                }
+            } else if(parsed.type === 'VOTE_SPY') {
+                player.voteTarget = parsed.targetId;
+                checkAllVoted();
+            }
+        }
+
+        /* ================= منطق العميل (Client) ================= */
+        function setupClient() {
+            conn.on('data', (data) => {
+                const parsed = JSON.parse(data);
+                if(parsed.type === 'STATE_UPDATE') {
+                    gameState = parsed.state;
+                    updateLobbyUI();
+                    updateScoreBoard();
+                } else if(parsed.type === 'CHAT') {
+                    displayChat(parsed.msg);
+                } else if(parsed.type === 'ACTION') {
+                    handleAction(parsed.action, parsed.data);
+                }
+            });
+        }
+
+        function sendToServer(type, data = {}) {
+            if(isHost) { handleDataFromClient(myId, JSON.stringify({type, ...data})); }
+            else { conn.send(JSON.stringify({type, ...data})); }
+        }
+
+        /* ================= معالجة الأحداث المشتركة ================= */
+        function handleAction(action, data) {
+            if(action === 'START_LOADING') {
+                showLoading(data.msg, data.nextAction);
+            } else if(action === 'SHOW_CATEGORIES') {
+                renderCategories();
+            } else if(action === 'SHOW_ROLE') {
+                showRoleScreen();
+            } else if(action === 'UPDATE_QA') {
+                updateQAScreen(data.asker, data.answerer, data.isEnd);
+            } else if(action === 'START_VOTING') {
+                showVotingScreen();
+            } else if(action === 'REVEAL_SPY') {
+                showRevealScreen(data.spyName);
+            } else if(action === 'SPY_GUESS_PHASE') {
+                if(myId === gameState.spyId) showSpyGuessScreen(data.options);
+                else showLoading("ننتظر اللاعب برا السالفة يحزر الموضوع...", ""); // البقية ينتظرون
+            } else if(action === 'SHOW_END') {
+                switchScreen('screen-end');
+            }
+        }
+
+        /* ================= دورة حياة اللعبة ================= */
+        
+        // 1. اللوبي
+        function toggleReady() {
+            const nameInput = document.getElementById('playerNameInput').value.trim();
+            if(!nameInput) return alert("اكتب اسمك أولاً");
+            if(myName !== nameInput) {
+                myName = nameInput;
+                sendToServer('SET_NAME', {name: myName});
+            }
+            const btn = document.getElementById('readyBtn');
+            const isReady = btn.innerText === "جاهز";
+            btn.innerText = isReady ? "إلغاء الجاهزية" : "جاهز";
+            btn.style.background = isReady ? "#c8e6c9" : "#fff";
+            sendToServer('SET_READY', {ready: isReady});
+        }
+
+        function updateLobbyUI() {
+            document.getElementById('playerCount').innerText = gameState.players.length;
+        }
+
+        function displayChat(msg) {
+            const box = document.getElementById('chatBox');
+            box.innerHTML += `<div>${msg}</div>`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        /* التعديل هنا: الدالة تتحقق من جاهزية اللاعبين وتظهر زر البدء لصاحب الغرفة فقط */
+        function checkAllReady() {
+            if(!isHost) return;
+            const allReady = gameState.players.length >= 3 && gameState.players.every(p => p.ready);
+            const hostBtn = document.getElementById('hostStartBtn');
+            
+            if(allReady) {
+                hostBtn.style.display = 'block'; // إظهار زر البدء
+            } else {
+                hostBtn.style.display = 'none'; // إخفاء الزر إذا ألغى أحدهم جاهزيته
+            }
+        }
+
+        /* التعديل هنا: دالة جديدة ليقوم صاحب الغرفة ببدء اللعبة عند النقر على الزر */
+        function hostStartGame() {
+            document.getElementById('hostStartBtn').style.display = 'none';
+            broadcastAction('START_LOADING', { msg: "سنبدأ بعد", nextAction: 'SHOW_CATEGORIES' });
+        }
+
+        // شريط التحميل المشترك
+        function showLoading(msg, nextActionStr) {
+            switchScreen('screen-loading');
+            document.getElementById('loadingMsg').innerText = msg;
+            let count = 3;
+            document.getElementById('loadingCount').innerText = count;
+            document.getElementById('loaderFill').style.width = '0%';
+            
+            setTimeout(() => document.getElementById('loaderFill').style.width = '100%', 100);
+
+            let interval = setInterval(() => {
+                count--;
+                playSound('tick');
+                document.getElementById('loadingCount').innerText = count;
+                if(count <= 0) {
+                    clearInterval(interval);
+                    if(nextActionStr) handleAction(nextActionStr);
+                }
+            }, 1000);
+        }
+
+        // 2. اختيار الفئة
+        function renderCategories() {
+            switchScreen('screen-categories');
+            const container = document.getElementById('categoryButtons');
+            container.innerHTML = '';
+            for(let cat in gameData) {
+                let btn = document.createElement('button');
+                btn.innerText = cat;
+                btn.onclick = () => {
+                    playSound('click');
+                    sendToServer('VOTE_CAT', {category: cat});
+                    btn.disabled = true;
+                    btn.innerText = "تم الاختيار...";
+                };
+                container.appendChild(btn);
+            }
+        }
+
+        function startGameWithCategory(cat) {
+            if(!isHost) return;
+            gameState.category = cat;
+            const items = gameData[cat];
+            gameState.secretWord = items[Math.floor(Math.random() * items.length)];
+            
+            // اختيار برا السالفة
+            const spyIndex = Math.floor(Math.random() * gameState.players.length);
+            gameState.spyId = gameState.players[spyIndex].id;
+            
+            gameState.players.forEach(p => { p.isSpy = (p.id === gameState.spyId); p.hasConfirmedRole = false; p.voteTarget = null; });
+            broadcastState();
+            
+            broadcastAction('START_LOADING', { msg: `تم اختيار فئة: ${cat}`, nextAction: 'SHOW_ROLE' });
+        }
+
+        // 3. كشف الدور
+        function showRoleScreen() {
+            switchScreen('screen-role');
+            const me = gameState.players.find(p => p.id === myId);
+            const wordEl = document.getElementById('roleWord');
+            if(me.isSpy) {
+                wordEl.innerText = "أنت برا السالفة!";
+                wordEl.style.color = "red";
+            } else {
+                wordEl.innerText = gameState.secretWord;
+                wordEl.style.color = "yellow";
+            }
+        }
+
+        function confirmRole() {
+            document.querySelector('#screen-role button').disabled = true;
+            sendToServer('CONFIRM_ROLE');
+        }
+
+        // 4. الأسئلة
+        function startQAPhase() {
+            if(!isHost) return;
+            // ترتيب اللاعبين: 1يسأل2، 2يسأل3، 3يسأل4، 4يسأل1 (ثم العكس إذا أردنا، سأكتفي بدورة واحدة للتبسيط حسب الطلب)
+            gameState.qaOrder = [];
+            const p = gameState.players;
+            for(let i=0; i<p.length; i++) {
+                let next = (i + 1) % p.length;
+                gameState.qaOrder.push({ asker: p[i].name, answerer: p[next].name });
+            }
+            // إضافة دورة عكسية
+            for(let i=p.length-1; i>=0; i--) {
+                let prev = (i - 1 + p.length) % p.length;
+                gameState.qaOrder.push({ asker: p[i].name, answerer: p[prev].name });
+            }
+            
+            gameState.qaIndex = 0;
+            broadcastState();
+            sendNextQuestionAction();
+        }
+
+        function sendNextQuestionAction() {
+            if(!isHost) return;
+            const isEnd = gameState.qaIndex >= gameState.qaOrder.length;
+            if(isEnd) {
+                broadcastAction('UPDATE_QA', { isEnd: true });
+            } else {
+                const turn = gameState.qaOrder[gameState.qaIndex];
+                broadcastAction('UPDATE_QA', { asker: turn.asker, answerer: turn.answerer, isEnd: false });
+            }
+        }
+
+        function updateQAScreen(asker, answerer, isEnd) {
+            if(isEnd) {
+                switchScreen('screen-pre-vote');
+                if(isHost) {
+                    document.getElementById('startVoteBtn').style.display = 'block';
+                    document.getElementById('waitHostVoteMsg').style.display = 'none';
+                } else {
+                    document.getElementById('startVoteBtn').style.display = 'none';
+                    document.getElementById('waitHostVoteMsg').style.display = 'block';
+                }
+                return;
+            }
+
+            switchScreen('screen-qa');
+            document.getElementById('qaText').innerText = `${asker} يسأل ${answerer}`;
+            
+            const btn = document.getElementById('nextQABtn');
+            const msgEl = document.getElementById('hostOnlyMsg');
+            if(isHost) {
+                btn.onclick = () => { gameState.qaIndex++; sendNextQuestionAction(); playSound('click'); };
+                msgEl.innerText = "أنت فقط من يمكنه التقدم بالأسئلة";
+            } else {
+                btn.onclick = () => {
+                    msgEl.innerText = errorMessages[Math.floor(Math.random() * errorMessages.length)];
+                    msgEl.style.animation = 'none'; setTimeout(()=> msgEl.style.animation = 'pulse 0.5s', 10);
+                    playSound('fail');
+                };
+                msgEl.innerText = "";
+            }
+        }
+
+        function startVotingPhase() {
+            if(isHost) broadcastAction('START_LOADING', { msg: "ننتقل للتصويت...", nextAction: 'START_VOTING' });
+        }
+
+        // 5. التصويت
+        let voteTimerInterval;
+        function showVotingScreen() {
+            switchScreen('screen-voting');
+            const container = document.getElementById('voteButtons');
+            container.innerHTML = '';
+            document.getElementById('voteStatus').innerText = '';
+            document.getElementById('voteWarning').classList.add('hidden');
+            
+            gameState.players.forEach(p => {
+                if(p.id !== myId) {
+                    let btn = document.createElement('button');
+                    btn.className = 'vote-btn';
+                    btn.innerText = p.name;
+                    btn.onclick = () => {
+                        playSound('click');
+                        sendToServer('VOTE_SPY', {targetId: p.id});
+                        document.querySelectorAll('.vote-btn').forEach(b => b.disabled = true);
+                        document.getElementById('voteStatus').innerText = "بانتظار بقية اللاعبين للتصويت...";
+                    };
+                    container.appendChild(btn);
+                }
+            });
+
+            // العداد
+            let timeLeft = 20;
+            const timerEl = document.getElementById('voteTimer');
+            timerEl.innerText = timeLeft;
+            timerEl.className = 'timer-text';
+            
+            voteTimerInterval = setInterval(() => {
+                timeLeft--;
+                timerEl.innerText = timeLeft;
+                if(timeLeft <= 10) {
+                    timerEl.classList.add('timer-danger');
+                    document.getElementById('voteWarning').classList.remove('hidden');
+                    playSound('tick');
+                }
+                if(timeLeft <= 0) {
+                    clearInterval(voteTimerInterval);
+                    document.querySelectorAll('.vote-btn').forEach(b => b.disabled = true);
+                    if(isHost) checkAllVoted(true); // إجبار إنهاء التصويت
+                }
+            }, 1000);
+        }
+
+        function checkAllVoted(force = false) {
+            if(!isHost) return;
+            const allVoted = gameState.players.every(p => p.voteTarget !== null);
+            if(allVoted || force) {
+                clearInterval(voteTimerInterval);
+                const spyPlayer = gameState.players.find(p => p.id === gameState.spyId);
+                broadcastAction('START_LOADING', { msg: "يتم احتساب النتيجة والبحث...", nextAction: 'REVEAL_SPY' });
+                setTimeout(() => broadcastAction('REVEAL_SPY', { spyName: spyPlayer.name }), 4000);
+            }
+        }
+
+        // 6. كشف النتيجة
+        function showRevealScreen(spyName) {
+            switchScreen('screen-reveal');
+            const nameEl = document.getElementById('revealedName');
+            nameEl.className = 'shuffling-name';
+            playSound('tick');
+            
+            let shuffles = 0;
+            let shuffleInt = setInterval(() => {
+                nameEl.innerText = gameState.players[Math.floor(Math.random() * gameState.players.length)].name;
+                shuffles++;
+                if(shuffles > 20) {
+                    clearInterval(shuffleInt);
+                    nameEl.innerText = spyName;
+                    nameEl.className = 'revealed-spy';
+                    playSound('reveal');
+                    
+                    if(isHost) {
+                        setTimeout(() => {
+                            generateSpyOptions();
+                        }, 4000);
+                    }
+                }
+            }, 150);
+        }
+
+        // 7. سؤال برا السالفة
+        function generateSpyOptions() {
+            // الهوست يولد الخيارات ويرسلها
+            let options = new Set();
+            options.add(gameState.secretWord);
+            const catItems = gameData[gameState.category !== 'متنوع' ? gameState.category : 'حيوانات']; // تقريب للمتنوع
+            
+            while(options.size < 6) {
+                options.add(catItems[Math.floor(Math.random() * catItems.length)]);
+            }
+            let optionsArr = Array.from(options).sort(() => Math.random() - 0.5);
+            broadcastAction('START_LOADING', { msg: "الآن...", nextAction: 'SPY_GUESS_PHASE' });
+            setTimeout(() => broadcastAction('SPY_GUESS_PHASE', { options: optionsArr }), 4000);
+        }
+
+        function showSpyGuessScreen(options) {
+            switchScreen('screen-spy-guess');
+            const container = document.getElementById('spyGuessButtons');
+            container.innerHTML = '';
+            document.getElementById('spyGuessResult').classList.add('hidden');
+            
+            options.forEach(opt => {
+                let btn = document.createElement('button');
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    document.querySelectorAll('#spyGuessButtons button').forEach(b => b.disabled = true);
+                    const isCorrect = (opt === gameState.secretWord);
+                    const resEl = document.getElementById('spyGuessResult');
+                    resEl.classList.remove('hidden');
+                    if(isCorrect) {
+                        resEl.innerText = "عفية بالبطل!";
+                        resEl.style.color = "#00ff00";
+                        playSound('success');
+                    } else {
+                        resEl.innerText = "لا يمعود صدك جذب!";
+                        resEl.style.color = "#ff0000";
+                        playSound('fail');
+                    }
+                    
+                    if(isHost) calculateScores(isCorrect);
+                    else sendToServer('SPY_GUESS_RESULT', {correct: isCorrect}); // إن كان العميل هو السباى
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // استقبال نتيجة السباى إذا لم يكن هو الهوست
+        if(isHost) {
+            const originalHandle = handleDataFromClient;
+            handleDataFromClient = function(peerId, data) {
+                originalHandle(peerId, data);
+                const parsed = JSON.parse(data);
+                if(parsed.type === 'SPY_GUESS_RESULT') calculateScores(parsed.correct);
+            };
+        }
+
+        function calculateScores(spyGuessedCorrectly) {
+            if(!isHost) return;
+            const spyId = gameState.spyId;
+            
+            gameState.players.forEach(p => {
+                if(p.id === spyId) {
+                    if(spyGuessedCorrectly) p.score += 100;
+                } else {
+                    if(p.voteTarget === spyId) p.score += 100; // صوت صح
+                    else {
+                        // صوت غلط، تروح 50 للسباى
+                        let spyPlayer = gameState.players.find(sp => sp.id === spyId);
+                        if(spyPlayer) spyPlayer.score += 50;
+                    }
+                }
+            });
+            broadcastState();
+            setTimeout(() => broadcastAction('START_LOADING', { msg: "تجهيز الجولة القادمة...", nextAction: 'SHOW_END' }), 3000);
+        }
+
+        // 8. إعادة اللعب
+        function playAgain(choice) {
+            if(!isHost) {
+                alert("صاحب الغرفة هو من يقرر");
+                return;
+            }
+            gameState.players.forEach(p => { p.ready = false; p.hasConfirmedRole = false; p.voteTarget = null; });
+            broadcastState();
+            
+            if(choice === 'change') {
+                broadcastAction('SHOW_CATEGORIES', {});
+            } else {
+                // نفس الفئة، اختيار كلمة جديدة
+                startGameWithCategory(gameState.category);
+            }
+        }
+
+        /* ================= لوحة النقاط ================= */
+        document.getElementById('scoreToggleBtn').onclick = () => {
+            const board = document.getElementById('scoreBoardOverlay');
+            board.style.display = board.style.display === 'block' ? 'none' : 'block';
+            playSound('click');
+        };
+
+        function updateScoreBoard() {
+            const board = document.getElementById('scoreBoardOverlay');
+            board.innerHTML = '<h3>النقاط</h3>';
+            gameState.players.forEach(p => {
+                board.innerHTML += `<div style="margin-bottom:5px; border-bottom:1px solid #ccc;">${p.name}: <b>${p.score}</b></div>`;
+            });
+        }
+    </script>
+</body>
+</html>
+
