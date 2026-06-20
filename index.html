@@ -118,9 +118,8 @@
         
         <div style="font-size: 0.85rem; margin-top: 20px; text-align: right; background: rgba(255,255,255,0.6); padding: 10px; border-radius: 10px;">
             <b>قواعد اللعبة:</b><br>
-            - لاعب واحد  "برا السالفة" والبقية يدرون بالموضوع.<br>
-            - اسألوا بعضكم بذكاء حتى 
-            تكمشون اللي برا السالفة بدون ما تحرگون الموضوع!<br>
+            - لاعب واحد "برا السالفة" والبقية يدرون بالموضوع.<br>
+            - اسألوا بعضكم بذكاء حتى تكمشون اللي برا السالفة بدون ما تحرگون الموضوع!<br>
             <b>النقاط:</b><br>
             - 100 نقطة اذا عرفت اللي برا السالفة.<br>
             - 100 نقطة للي برا السالفة اذا عرف الموضوع.<br>
@@ -141,7 +140,6 @@
         <input type="text" id="playerNameInput" placeholder="اكتب اسمك هنا">
         <button id="readyBtn" onclick="toggleReady()">جاهز</button>
         
-        <!-- التعديل هنا: إضافة زر البدء الخاص بصاحب الغرفة ويكون مخفياً في البداية -->
         <button id="hostStartBtn" style="display: none; background: #ffeb3b; border-color: #fbc02d; color: #000;" onclick="hostStartGame()">البدء</button>
         
         <div style="margin-top: 20px;">اللاعبون المنضمون: <span id="playerCount">1</span></div>
@@ -162,7 +160,7 @@
     <div id="screen-role" class="screen">
         <h2>الموضوع هو:</h2>
         <h1 class="neon-title" id="roleWord" style="color: yellow; text-shadow: 0 0 10px #ff9900;">...</h1>
-        <button onclick="confirmRole()">تمام</button>
+        <button id="confirmRoleBtn" onclick="confirmRole()">تمام</button>
     </div>
 
     <div id="screen-qa" class="screen">
@@ -198,12 +196,12 @@
 
     <div id="screen-end" class="screen">
         <h2>هل تريدون أن نكمل بنفس الفئة لو نغير؟</h2>
-        <button onclick="playAgain('same')">نكمل</button>
-        <button onclick="playAgain('change')">لا، خلي نغير</button>
+        <button onclick="playAgain('same')">نكمل بنفس الفئة</button>
+        <button onclick="playAgain('change')">لا، خلي نغير الفئة</button>
     </div>
 
     <script>
-        /* ================= الأصوات التفاعلية (Web Audio API) ================= */
+        /* ================= الأصوات التفاعلية ================= */
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         function playSound(type) {
             if(audioCtx.state === 'suspended') audioCtx.resume();
@@ -219,16 +217,15 @@
         }
 
         /* ================= البيانات وقواعد اللعبة ================= */
-        // ملاحظة: يمكنك إضافة المزيد من الكلمات هنا لتصل إلى 50 في كل فئة
         const gameData = {
             'حيوانات': ['أسد', 'نمر', 'فيل', 'زرافة', 'قرد', 'غزال', 'حصان', 'كلب', 'قطة', 'دب'],
             'خضروات': ['طماطم', 'خيار', 'جزر', 'بطاطا', 'بصل', 'ثوم', 'باذنجان', 'فلفل', 'خس', 'قرنبيط'],
-            /* التعديل هنا: إضافة ٣٠ لاعباً معروفاً لفئة كرة القدم */
-            'كرة قدم': ['ميسي', 'كريستيانو رونالدو', 'بيليه', 'مارادونا', 'زيدان', 'رونالدينيو', 'نيمار', 'مبابي', 'بنزيما', 'ليفاندوفسكي', 'دي بروين', 'محمد صلاح', 'رياض محرز', 'إبراهيموفيتش', 'كاكا', 'تشافي', 'إنييستا', 'راموس', 'بوفون', 'نوير', 'هالاند', 'سواريز', 'مودريتش', 'رونالدو الظاهرة', 'روبرتو كارلوس', 'مالديني', 'بيكهام', 'تيري هنري', 'روني', 'جيرارد'],
+            /* التعديل: إبقاء أساطير وأشهر لاعبي كرة القدم فقط */
+            'كرة قدم': ['ميسي', 'كريستيانو رونالدو', 'بيليه', 'مارادونا', 'زيدان', 'رونالدينيو', 'نيمار', 'مبابي', 'هالاند', 'محمد صلاح', 'رونالدو الظاهرة', 'بوفون', 'راموس', 'ليفاندوفسكي', 'دي بروين'],
             'جماد (اغراض)': ['كرسي', 'طاولة', 'تلفزيون', 'ثلاجة', 'ساعة', 'قلم', 'كتاب', 'هاتف', 'لابتوب', 'مفتاح'],
             'شخصيات تاريخية': ['اينشتاين', 'نيوتن', 'ابن سينا', 'صدام حسين', 'الاسكندر', 'كليوباترا', 'غاندي', 'عمر المختار', 'خالد بن الوليد', 'هتلر'],
             'قطع ملابس': ['قميص', 'بنطلون', 'حذاء', 'قبعة', 'نظارات', 'جاكيت', 'جوارب', 'ساعة يد', 'حزام', 'شال'],
-            'متنوع': [] // يتم دمجها برمجياً
+            'متنوع': [] 
         };
         // دمج المتنوع
         for(let key in gameData) { if(key !== 'متنوع') gameData['متنوع'].push(...gameData[key]); }
@@ -237,17 +234,16 @@
 
         /* ================= المتغيرات العامة ================= */
         let peer = null;
-        let connections = []; // للـ Host فقط
-        let conn = null; // للـ Client فقط
+        let connections = []; 
+        let conn = null; 
         
         let isHost = false;
         let myId = '';
         let myName = '';
         let roomCode = '';
         
-        // حالة اللعبة (موجودة عند الـ Host ويقوم بنشرها)
         let gameState = {
-            players: [], // {id, name, ready, score, voteTarget, isSpy, hasConfirmedRole}
+            players: [], 
             category: '',
             secretWord: '',
             spyId: '',
@@ -316,7 +312,6 @@
             peer.on('connection', (connection) => {
                 connections.push(connection);
                 connection.on('data', (data) => handleDataFromClient(connection.peer, data));
-                // إضافة اللاعب مبدئياً
                 addPlayer(connection.peer, "لاعب جديد");
                 broadcastChat("انضم لاعب جديد للغرفة");
             });
@@ -345,7 +340,7 @@
         function broadcastAction(action, data) {
             const msg = JSON.stringify({ type: 'ACTION', action: action, data: data });
             connections.forEach(c => c.send(msg));
-            handleAction(action, data); // Host ينفذها أيضاً
+            handleAction(action, data); 
         }
 
         function handleDataFromClient(peerId, data) {
@@ -360,8 +355,6 @@
                 broadcastState();
                 checkAllReady();
             } else if(parsed.type === 'VOTE_CAT') {
-                // تجميع تصويتات الفئات (مبسط: أول فئة تصل لأغلبية أو يختارها المضيف إذا تأخروا)
-                // للتسهيل في هذا الكود: اختيار الفئة يعتمد على أول ضغطة تصل (أو يمكن تطويرها لعدّ الأصوات)
                 startGameWithCategory(parsed.category);
             } else if(parsed.type === 'CONFIRM_ROLE') {
                 player.hasConfirmedRole = true;
@@ -372,7 +365,6 @@
                 player.voteTarget = parsed.targetId;
                 checkAllVoted();
             } else if(parsed.type === 'SPY_GUESS_RESULT') { 
-                /* التعديل هنا: تم نقل استقبال النتيجة هنا لكي يقرأها صاحب الغرفة وينتقل لشاشة النهاية */
                 calculateScores(parsed.correct);
             }
         }
@@ -414,7 +406,7 @@
                 showRevealScreen(data.spyName);
             } else if(action === 'SPY_GUESS_PHASE') {
                 if(myId === gameState.spyId) showSpyGuessScreen(data.options);
-                else showLoading("ننتظر اللاعب برا السالفة يحزر الموضوع...", ""); // البقية ينتظرون
+                else showLoading("ننتظر اللاعب برا السالفة يحزر الموضوع...", ""); 
             } else if(action === 'SHOW_END') {
                 switchScreen('screen-end');
             }
@@ -422,7 +414,6 @@
 
         /* ================= دورة حياة اللعبة ================= */
         
-        // 1. اللوبي
         function toggleReady() {
             const nameInput = document.getElementById('playerNameInput').value.trim();
             if(!nameInput) return alert("اكتب اسمك أولاً");
@@ -453,9 +444,9 @@
             const hostBtn = document.getElementById('hostStartBtn');
             
             if(allReady) {
-                hostBtn.style.display = 'block'; // إظهار زر البدء
+                hostBtn.style.display = 'block'; 
             } else {
-                hostBtn.style.display = 'none'; // إخفاء الزر إذا ألغى أحدهم جاهزيته
+                hostBtn.style.display = 'none'; 
             }
         }
 
@@ -464,7 +455,6 @@
             broadcastAction('START_LOADING', { msg: "سنبدأ بعد", nextAction: 'SHOW_CATEGORIES' });
         }
 
-        // شريط التحميل المشترك
         function showLoading(msg, nextActionStr) {
             switchScreen('screen-loading');
             document.getElementById('loadingMsg').innerText = msg;
@@ -485,7 +475,6 @@
             }, 1000);
         }
 
-        // 2. اختيار الفئة
         function renderCategories() {
             switchScreen('screen-categories');
             const container = document.getElementById('categoryButtons');
@@ -509,7 +498,6 @@
             const items = gameData[cat];
             gameState.secretWord = items[Math.floor(Math.random() * items.length)];
             
-            // اختيار برا السالفة
             const spyIndex = Math.floor(Math.random() * gameState.players.length);
             gameState.spyId = gameState.players[spyIndex].id;
             
@@ -519,9 +507,14 @@
             broadcastAction('START_LOADING', { msg: `تم اختيار فئة: ${cat}`, nextAction: 'SHOW_ROLE' });
         }
 
-        // 3. كشف الدور
         function showRoleScreen() {
             switchScreen('screen-role');
+            
+            /* التعديل الجوهري هنا: إعادة تفعيل الزر ليعمل في الجولة الثانية */
+            const confirmBtn = document.getElementById('confirmRoleBtn');
+            confirmBtn.disabled = false;
+            confirmBtn.innerText = "تمام"; // إرجاع النص الأساسي
+            
             const me = gameState.players.find(p => p.id === myId);
             const wordEl = document.getElementById('roleWord');
             if(me.isSpy) {
@@ -534,21 +527,20 @@
         }
 
         function confirmRole() {
-            document.querySelector('#screen-role button').disabled = true;
+            const confirmBtn = document.getElementById('confirmRoleBtn');
+            confirmBtn.disabled = true;
+            confirmBtn.innerText = "بانتظار البقية..."; // إخبار اللاعب أنه ينتظر
             sendToServer('CONFIRM_ROLE');
         }
 
-        // 4. الأسئلة
         function startQAPhase() {
             if(!isHost) return;
-            // ترتيب اللاعبين: 1يسأل2، 2يسأل3، 3يسأل4، 4يسأل1 (ثم العكس إذا أردنا، سأكتفي بدورة واحدة للتبسيط حسب الطلب)
             gameState.qaOrder = [];
             const p = gameState.players;
             for(let i=0; i<p.length; i++) {
                 let next = (i + 1) % p.length;
                 gameState.qaOrder.push({ asker: p[i].name, answerer: p[next].name });
             }
-            // إضافة دورة عكسية
             for(let i=p.length-1; i>=0; i--) {
                 let prev = (i - 1 + p.length) % p.length;
                 gameState.qaOrder.push({ asker: p[i].name, answerer: p[prev].name });
@@ -605,7 +597,6 @@
             if(isHost) broadcastAction('START_LOADING', { msg: "ننتقل للتصويت...", nextAction: 'START_VOTING' });
         }
 
-        // 5. التصويت
         let voteTimerInterval;
         function showVotingScreen() {
             switchScreen('screen-voting');
@@ -629,7 +620,6 @@
                 }
             });
 
-            // العداد
             let timeLeft = 20;
             const timerEl = document.getElementById('voteTimer');
             timerEl.innerText = timeLeft;
@@ -646,7 +636,7 @@
                 if(timeLeft <= 0) {
                     clearInterval(voteTimerInterval);
                     document.querySelectorAll('.vote-btn').forEach(b => b.disabled = true);
-                    if(isHost) checkAllVoted(true); // إجبار إنهاء التصويت
+                    if(isHost) checkAllVoted(true); 
                 }
             }, 1000);
         }
@@ -662,7 +652,6 @@
             }
         }
 
-        // 6. كشف النتيجة
         function showRevealScreen(spyName) {
             switchScreen('screen-reveal');
             const nameEl = document.getElementById('revealedName');
@@ -688,12 +677,10 @@
             }, 150);
         }
 
-        // 7. سؤال برا السالفة
         function generateSpyOptions() {
-            // الهوست يولد الخيارات ويرسلها
             let options = new Set();
             options.add(gameState.secretWord);
-            const catItems = gameData[gameState.category !== 'متنوع' ? gameState.category : 'حيوانات']; // تقريب للمتنوع
+            const catItems = gameData[gameState.category !== 'متنوع' ? gameState.category : 'حيوانات']; 
             
             while(options.size < 6) {
                 options.add(catItems[Math.floor(Math.random() * catItems.length)]);
@@ -728,7 +715,7 @@
                     }
                     
                     if(isHost) calculateScores(isCorrect);
-                    else sendToServer('SPY_GUESS_RESULT', {correct: isCorrect}); // إن كان العميل هو السباى
+                    else sendToServer('SPY_GUESS_RESULT', {correct: isCorrect}); 
                 };
                 container.appendChild(btn);
             });
@@ -742,9 +729,8 @@
                 if(p.id === spyId) {
                     if(spyGuessedCorrectly) p.score += 100;
                 } else {
-                    if(p.voteTarget === spyId) p.score += 100; // صوت صح
+                    if(p.voteTarget === spyId) p.score += 100; 
                     else {
-                        // صوت غلط، تروح 50 للسباى
                         let spyPlayer = gameState.players.find(sp => sp.id === spyId);
                         if(spyPlayer) spyPlayer.score += 50;
                     }
@@ -754,19 +740,18 @@
             setTimeout(() => broadcastAction('START_LOADING', { msg: "تجهيز الجولة القادمة...", nextAction: 'SHOW_END' }), 3000);
         }
 
-        // 8. إعادة اللعب
         function playAgain(choice) {
             if(!isHost) {
                 alert("صاحب الغرفة هو من يقرر");
                 return;
             }
-            gameState.players.forEach(p => { p.ready = false; p.hasConfirmedRole = false; p.voteTarget = null; });
+            // تهيئة اللاعبين للجولة الجديدة
+            gameState.players.forEach(p => { p.hasConfirmedRole = false; p.voteTarget = null; });
             broadcastState();
             
             if(choice === 'change') {
                 broadcastAction('SHOW_CATEGORIES', {});
             } else {
-                // نفس الفئة، اختيار كلمة جديدة
                 startGameWithCategory(gameState.category);
             }
         }
