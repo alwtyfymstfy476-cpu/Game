@@ -141,6 +141,7 @@
         <input type="text" id="playerNameInput" placeholder="اكتب اسمك هنا">
         <button id="readyBtn" onclick="toggleReady()">جاهز</button>
         
+        <!-- التعديل هنا: إضافة زر البدء الخاص بصاحب الغرفة ويكون مخفياً في البداية -->
         <button id="hostStartBtn" style="display: none; background: #ffeb3b; border-color: #fbc02d; color: #000;" onclick="hostStartGame()">البدء</button>
         
         <div style="margin-top: 20px;">اللاعبون المنضمون: <span id="playerCount">1</span></div>
@@ -370,6 +371,9 @@
             } else if(parsed.type === 'VOTE_SPY') {
                 player.voteTarget = parsed.targetId;
                 checkAllVoted();
+            } else if(parsed.type === 'SPY_GUESS_RESULT') { 
+                /* التعديل هنا: تم نقل استقبال النتيجة هنا لكي يقرأها صاحب الغرفة وينتقل لشاشة النهاية */
+                calculateScores(parsed.correct);
             }
         }
 
@@ -443,7 +447,6 @@
             box.scrollTop = box.scrollHeight;
         }
 
-        /* التعديل هنا: الدالة تتحقق من جاهزية اللاعبين وتظهر زر البدء لصاحب الغرفة فقط */
         function checkAllReady() {
             if(!isHost) return;
             const allReady = gameState.players.length >= 3 && gameState.players.every(p => p.ready);
@@ -456,7 +459,6 @@
             }
         }
 
-        /* التعديل هنا: دالة جديدة ليقوم صاحب الغرفة ببدء اللعبة عند النقر على الزر */
         function hostStartGame() {
             document.getElementById('hostStartBtn').style.display = 'none';
             broadcastAction('START_LOADING', { msg: "سنبدأ بعد", nextAction: 'SHOW_CATEGORIES' });
@@ -732,16 +734,6 @@
             });
         }
 
-        // استقبال نتيجة السباى إذا لم يكن هو الهوست
-        if(isHost) {
-            const originalHandle = handleDataFromClient;
-            handleDataFromClient = function(peerId, data) {
-                originalHandle(peerId, data);
-                const parsed = JSON.parse(data);
-                if(parsed.type === 'SPY_GUESS_RESULT') calculateScores(parsed.correct);
-            };
-        }
-
         function calculateScores(spyGuessedCorrectly) {
             if(!isHost) return;
             const spyId = gameState.spyId;
@@ -796,4 +788,3 @@
     </script>
 </body>
 </html>
-
