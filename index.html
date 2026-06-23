@@ -100,6 +100,11 @@
             font-size: 3.5rem; color: #fff; 
             text-shadow: 0 0 10px #ff0000, 0 0 20px #ff0000; animation: fadeIn 0.5s;
         }
+
+        /* نصوص الأخطاء المضحكة */
+        .funny-error {
+            color: red; font-size: 1rem; margin-top: 10px; height: 25px; font-weight: bold;
+        }
     </style>
 </head>
 <body>
@@ -132,7 +137,7 @@
         <h2>أدخل رمز الغرفة</h2>
         <input type="text" id="roomIdInput" placeholder="مثال: 1234" maxlength="4">
         <button onclick="joinRoom()">انضمام</button>
-        <button onclick="switchScreen('screen-menu')">رجوع</button>
+        <button onclick="location.reload()" style="background: #ffcccc;">رجوع</button>
     </div>
 
     <div id="screen-lobby" class="screen">
@@ -142,6 +147,8 @@
         
         <button id="hostStartBtn" style="display: none; background: #ffeb3b; border-color: #fbc02d; color: #000;" onclick="hostStartGame()">البدء</button>
         
+        <button onclick="location.reload()" style="background: #ff4c4c; color: white; margin-top: 15px;">خروج / رجوع</button>
+
         <div style="margin-top: 20px;">اللاعبون المنضمون: <span id="playerCount">1</span></div>
         <div id="chatBox"></div>
     </div>
@@ -153,8 +160,17 @@
     </div>
 
     <div id="screen-categories" class="screen">
-        <h2>اختر فئة الموضوع</h2>
+        <h2>اختر فئة الموضوع (تصويت)</h2>
         <div id="categoryButtons"></div>
+        <div style="font-size: 0.9rem; margin-top: 10px;">بانتظار تصويت الجميع...</div>
+    </div>
+
+    <div id="screen-category-confirm" class="screen">
+        <h2>الفئة التي حصلت على أعلى تصويت هي:</h2>
+        <h1 class="neon-title" id="winningCategoryText" style="color: #00ffff; text-shadow: 0 0 10px #00ffff;">...</h1>
+        <h3 style="margin-top:20px;">هل أنت موافق؟</h3>
+        <button onclick="confirmAndStartCategory()">نعم، ابدأ</button>
+        <div id="catConfirmErrorMsg" class="funny-error"></div>
     </div>
 
     <div id="screen-role" class="screen">
@@ -166,7 +182,7 @@
     <div id="screen-qa" class="screen">
         <h2 style="font-size: 2rem; margin: 40px 0;" id="qaText">...</h2>
         <button id="nextQABtn" onclick="nextQuestion()">متابعة</button>
-        <div id="hostOnlyMsg" style="color: red; font-size: 0.9rem; margin-top: 10px;"></div>
+        <div id="hostOnlyMsg" class="funny-error"></div>
     </div>
 
     <div id="screen-pre-vote" class="screen">
@@ -191,6 +207,7 @@
     <div id="screen-spy-guess" class="screen">
         <h2>شنو هو الموضوع اللي جنتم تتحدثون عنه؟</h2>
         <div id="spyGuessButtons"></div>
+        <div id="spyGuessErrorMsg" class="funny-error"></div>
         <h1 id="spyGuessResult" class="neon-title hidden" style="margin-top: 20px;"></h1>
     </div>
 
@@ -214,20 +231,28 @@
             else if(type === 'reveal') { osc.type = 'square'; osc.frequency.setValueAtTime(300, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.5); gain.gain.setValueAtTime(0.2, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.5); }
             else if(type === 'success') { osc.type = 'sine'; osc.frequency.setValueAtTime(400, audioCtx.currentTime); osc.frequency.setValueAtTime(600, audioCtx.currentTime + 0.1); gain.gain.setValueAtTime(0.2, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.3); }
             else if(type === 'fail') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(300, audioCtx.currentTime); osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.4); gain.gain.setValueAtTime(0.2, audioCtx.currentTime); osc.start(); osc.stop(audioCtx.currentTime + 0.4); }
+            // صوت مضحك جديد للإجابات الخاطئة والضغط الخاطئ
+            else if(type === 'funny_fail') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.3);
+                osc.frequency.setValueAtTime(500, audioCtx.currentTime + 0.3);
+                osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.6);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+            }
         }
 
         /* ================= البيانات وقواعد اللعبة ================= */
         const gameData = {
             'حيوانات': ['أسد', 'نمر', 'فيل', 'زرافة', 'قرد', 'غزال', 'حصان', 'كلب', 'قطة', 'دب'],
             'خضروات': ['طماطم', 'خيار', 'جزر', 'بطاطا', 'بصل', 'ثوم', 'باذنجان', 'فلفل', 'خس', 'قرنبيط'],
-            /* التعديل: إبقاء أساطير وأشهر لاعبي كرة القدم فقط */
             'كرة قدم': ['ميسي', 'كريستيانو رونالدو', 'بيليه', 'مارادونا', 'زيدان', 'رونالدينيو', 'نيمار', 'مبابي', 'هالاند', 'محمد صلاح', 'رونالدو الظاهرة', 'بوفون', 'راموس', 'ليفاندوفسكي', 'دي بروين'],
             'جماد (اغراض)': ['كرسي', 'طاولة', 'تلفزيون', 'ثلاجة', 'ساعة', 'قلم', 'كتاب', 'هاتف', 'لابتوب', 'مفتاح'],
             'شخصيات تاريخية': ['اينشتاين', 'نيوتن', 'ابن سينا', 'صدام حسين', 'الاسكندر', 'كليوباترا', 'غاندي', 'عمر المختار', 'خالد بن الوليد', 'هتلر'],
             'قطع ملابس': ['قميص', 'بنطلون', 'حذاء', 'قبعة', 'نظارات', 'جاكيت', 'جوارب', 'ساعة يد', 'حزام', 'شال'],
             'متنوع': [] 
         };
-        // دمج المتنوع
         for(let key in gameData) { if(key !== 'متنوع') gameData['متنوع'].push(...gameData[key]); }
 
         const errorMessages = ['اهدئ حبيبي 🤫', 'هسة غير يكعد😐', 'هاي شلون سالفة هاي😒', 'يابا شسالفة 🙄', 'دكافي لخاطر النجف 😡', 'هاااا 🤣', 'مو كافي 😐', 'الله عليك كافي 😒', 'ترا والله صدك لحيت 😡', 'راح اطردك 😏'];
@@ -242,13 +267,20 @@
         let myName = '';
         let roomCode = '';
         
+        // متغيرات الأمان للمستضيف فقط لضمان عدم تكرار الأحداث (مهم جداً للمزامنة)
+        let hostFlags = {
+            qaStarted: false
+        };
+
         let gameState = {
             players: [], 
             category: '',
             secretWord: '',
             spyId: '',
             qaIndex: 0,
-            qaOrder: []
+            qaOrder: [],
+            catVotes: {},          // تخزين أصوات الفئات
+            pendingCategory: ''    // الفئة الفائزة قيد الانتظار للتأكيد
         };
 
         /* ================= دوال الواجهة الأساسية ================= */
@@ -258,7 +290,6 @@
             playSound('click');
         }
 
-        // جزيئات الخلفية
         const particlesContainer = document.getElementById('particles');
         for(let i=0; i<15; i++) {
             let p = document.createElement('div');
@@ -269,6 +300,15 @@
             p.style.top = Math.random() * 100 + 'vh';
             p.style.animationDuration = (Math.random() * 10 + 10) + 's';
             particlesContainer.appendChild(p);
+        }
+
+        function showFunnyError(elementId) {
+            const el = document.getElementById(elementId);
+            el.innerText = errorMessages[Math.floor(Math.random() * errorMessages.length)];
+            el.style.display = 'block';
+            el.style.animation = 'none';
+            setTimeout(() => el.style.animation = 'pulse 0.5s', 10);
+            playSound('funny_fail');
         }
 
         /* ================= شبكات PeerJS ================= */
@@ -319,7 +359,7 @@
 
         function addPlayer(id, name) {
             if(!gameState.players.find(p => p.id === id)) {
-                gameState.players.push({id: id, name: name, ready: false, score: 0, voteTarget: null, isSpy: false, hasConfirmedRole: false});
+                gameState.players.push({id: id, name: name, ready: false, score: 0, voteTarget: null, isSpy: false, hasConfirmedRole: false, hasVotedCat: false});
                 broadcastState();
             }
         }
@@ -354,18 +394,35 @@
                 player.ready = parsed.ready;
                 broadcastState();
                 checkAllReady();
-            } else if(parsed.type === 'VOTE_CAT') {
-                startGameWithCategory(parsed.category);
+            } else if(parsed.type === 'CAST_CAT_VOTE') {
+                // نظام التصويت الجديد
+                if(!gameState.catVotes[parsed.category]) gameState.catVotes[parsed.category] = 0;
+                gameState.catVotes[parsed.category]++;
+                player.hasVotedCat = true;
+                
+                if(gameState.players.every(p => p.hasVotedCat)) {
+                    let highestVote = 0;
+                    let winnerCat = Object.keys(gameData)[0]; // احتياطي
+                    for(let c in gameState.catVotes) {
+                        if(gameState.catVotes[c] > highestVote) {
+                            highestVote = gameState.catVotes[c];
+                            winnerCat = c;
+                        }
+                    }
+                    broadcastAction('SHOW_CAT_CONFIRM', { category: winnerCat });
+                }
             } else if(parsed.type === 'CONFIRM_ROLE') {
                 player.hasConfirmedRole = true;
-                if(gameState.players.every(p => p.hasConfirmedRole)) {
+                // هنا تم إصلاح مشكلة التضارب والمزامنة، نمنع المستضيف من بدء المرحلة أكثر من مرة
+                if(!hostFlags.qaStarted && gameState.players.every(p => p.hasConfirmedRole)) {
+                    hostFlags.qaStarted = true; 
                     startQAPhase();
                 }
             } else if(parsed.type === 'VOTE_SPY') {
                 player.voteTarget = parsed.targetId;
                 checkAllVoted();
             } else if(parsed.type === 'SPY_GUESS_RESULT') { 
-                calculateScores(parsed.correct);
+                handleSpyGuessFinal(parsed.correct);
             }
         }
 
@@ -396,6 +453,8 @@
                 showLoading(data.msg, data.nextAction);
             } else if(action === 'SHOW_CATEGORIES') {
                 renderCategories();
+            } else if(action === 'SHOW_CAT_CONFIRM') {
+                showCategoryConfirmScreen(data.category);
             } else if(action === 'SHOW_ROLE') {
                 showRoleScreen();
             } else if(action === 'UPDATE_QA') {
@@ -405,8 +464,9 @@
             } else if(action === 'REVEAL_SPY') {
                 showRevealScreen(data.spyName);
             } else if(action === 'SPY_GUESS_PHASE') {
-                if(myId === gameState.spyId) showSpyGuessScreen(data.options);
-                else showLoading("ننتظر اللاعب برا السالفة يحزر الموضوع...", ""); 
+                showSpyGuessScreen(data.options); // إظهار الشاشة للجميع
+            } else if(action === 'SHOW_SPY_RESULT') {
+                showSpyResultToAll(data.correct); // إظهار نتيجة جواب البرا السالفة للكل
             } else if(action === 'SHOW_END') {
                 switchScreen('screen-end');
             }
@@ -442,12 +502,7 @@
             if(!isHost) return;
             const allReady = gameState.players.length >= 3 && gameState.players.every(p => p.ready);
             const hostBtn = document.getElementById('hostStartBtn');
-            
-            if(allReady) {
-                hostBtn.style.display = 'block'; 
-            } else {
-                hostBtn.style.display = 'none'; 
-            }
+            hostBtn.style.display = allReady ? 'block' : 'none';
         }
 
         function hostStartGame() {
@@ -484,12 +539,28 @@
                 btn.innerText = cat;
                 btn.onclick = () => {
                     playSound('click');
-                    sendToServer('VOTE_CAT', {category: cat});
-                    btn.disabled = true;
-                    btn.innerText = "تم الاختيار...";
+                    sendToServer('CAST_CAT_VOTE', {category: cat});
+                    document.querySelectorAll('#categoryButtons button').forEach(b => b.disabled = true);
+                    btn.innerText = "تم التصويت...";
                 };
                 container.appendChild(btn);
             }
+        }
+
+        function showCategoryConfirmScreen(category) {
+            switchScreen('screen-category-confirm');
+            document.getElementById('winningCategoryText').innerText = category;
+            document.getElementById('catConfirmErrorMsg').innerText = '';
+            gameState.pendingCategory = category;
+        }
+
+        function confirmAndStartCategory() {
+            if(!isHost) {
+                showFunnyError('catConfirmErrorMsg');
+                return;
+            }
+            playSound('click');
+            startGameWithCategory(gameState.pendingCategory);
         }
 
         function startGameWithCategory(cat) {
@@ -509,11 +580,9 @@
 
         function showRoleScreen() {
             switchScreen('screen-role');
-            
-            /* التعديل الجوهري هنا: إعادة تفعيل الزر ليعمل في الجولة الثانية */
             const confirmBtn = document.getElementById('confirmRoleBtn');
             confirmBtn.disabled = false;
-            confirmBtn.innerText = "تمام"; // إرجاع النص الأساسي
+            confirmBtn.innerText = "تمام";
             
             const me = gameState.players.find(p => p.id === myId);
             const wordEl = document.getElementById('roleWord');
@@ -529,7 +598,7 @@
         function confirmRole() {
             const confirmBtn = document.getElementById('confirmRoleBtn');
             confirmBtn.disabled = true;
-            confirmBtn.innerText = "بانتظار البقية..."; // إخبار اللاعب أنه ينتظر
+            confirmBtn.innerText = "بانتظار البقية..."; 
             sendToServer('CONFIRM_ROLE');
         }
 
@@ -558,8 +627,19 @@
                 broadcastAction('UPDATE_QA', { isEnd: true });
             } else {
                 const turn = gameState.qaOrder[gameState.qaIndex];
+                // نرسل بالضبط من يسأل من، لضمان التطابق التام عند الكل
                 broadcastAction('UPDATE_QA', { asker: turn.asker, answerer: turn.answerer, isEnd: false });
             }
+        }
+
+        function nextQuestion() {
+            if(!isHost) {
+                showFunnyError('hostOnlyMsg');
+                return;
+            }
+            gameState.qaIndex++;
+            sendNextQuestionAction();
+            playSound('click');
         }
 
         function updateQAScreen(asker, answerer, isEnd) {
@@ -577,20 +657,7 @@
 
             switchScreen('screen-qa');
             document.getElementById('qaText').innerText = `${asker} يسأل ${answerer}`;
-            
-            const btn = document.getElementById('nextQABtn');
-            const msgEl = document.getElementById('hostOnlyMsg');
-            if(isHost) {
-                btn.onclick = () => { gameState.qaIndex++; sendNextQuestionAction(); playSound('click'); };
-                msgEl.innerText = "أنت فقط من يمكنه التقدم بالأسئلة";
-            } else {
-                btn.onclick = () => {
-                    msgEl.innerText = errorMessages[Math.floor(Math.random() * errorMessages.length)];
-                    msgEl.style.animation = 'none'; setTimeout(()=> msgEl.style.animation = 'pulse 0.5s', 10);
-                    playSound('fail');
-                };
-                msgEl.innerText = "";
-            }
+            document.getElementById('hostOnlyMsg').innerText = isHost ? "أنت فقط من يمكنه التقدم بالأسئلة" : "";
         }
 
         function startVotingPhase() {
@@ -687,6 +754,7 @@
             }
             let optionsArr = Array.from(options).sort(() => Math.random() - 0.5);
             broadcastAction('START_LOADING', { msg: "الآن...", nextAction: 'SPY_GUESS_PHASE' });
+            // هنا نرسل الخيارات للجميع ليشاهدوها
             setTimeout(() => broadcastAction('SPY_GUESS_PHASE', { options: optionsArr }), 4000);
         }
 
@@ -695,30 +763,52 @@
             const container = document.getElementById('spyGuessButtons');
             container.innerHTML = '';
             document.getElementById('spyGuessResult').classList.add('hidden');
+            document.getElementById('spyGuessErrorMsg').innerText = ''; // تصفير الأخطاء السابقة
             
             options.forEach(opt => {
                 let btn = document.createElement('button');
                 btn.innerText = opt;
                 btn.onclick = () => {
+                    // التحقق لمنع أي شخص غير البرا السالفة من الإجابة
+                    if(myId !== gameState.spyId) {
+                        showFunnyError('spyGuessErrorMsg');
+                        return;
+                    }
+
                     document.querySelectorAll('#spyGuessButtons button').forEach(b => b.disabled = true);
                     const isCorrect = (opt === gameState.secretWord);
-                    const resEl = document.getElementById('spyGuessResult');
-                    resEl.classList.remove('hidden');
-                    if(isCorrect) {
-                        resEl.innerText = "عفية بالبطل!";
-                        resEl.style.color = "#00ff00";
-                        playSound('success');
-                    } else {
-                        resEl.innerText = "لا يمعود صدك جذب!";
-                        resEl.style.color = "#ff0000";
-                        playSound('fail');
-                    }
                     
-                    if(isHost) calculateScores(isCorrect);
+                    if(isHost) handleSpyGuessFinal(isCorrect);
                     else sendToServer('SPY_GUESS_RESULT', {correct: isCorrect}); 
                 };
                 container.appendChild(btn);
             });
+        }
+
+        // المستضيف يعالج نتيجة تخمين البرا السالفة ويبثها للجميع
+        function handleSpyGuessFinal(isCorrect) {
+            if(!isHost) return;
+            calculateScores(isCorrect);
+            broadcastAction('SHOW_SPY_RESULT', { correct: isCorrect });
+        }
+
+        // إظهار النتيجة للجميع مع الأصوات المطلوبة
+        function showSpyResultToAll(isCorrect) {
+            const resEl = document.getElementById('spyGuessResult');
+            resEl.classList.remove('hidden');
+            if(isCorrect) {
+                resEl.innerText = "عفية بالبطل!";
+                resEl.style.color = "#00ff00";
+                playSound('success');
+            } else {
+                resEl.innerText = "لا يمعود صدك جذب!";
+                resEl.style.color = "#ff0000";
+                playSound('funny_fail');
+            }
+            
+            if(isHost) {
+                setTimeout(() => broadcastAction('START_LOADING', { msg: "تجهيز الجولة القادمة...", nextAction: 'SHOW_END' }), 4000);
+            }
         }
 
         function calculateScores(spyGuessedCorrectly) {
@@ -737,7 +827,6 @@
                 }
             });
             broadcastState();
-            setTimeout(() => broadcastAction('START_LOADING', { msg: "تجهيز الجولة القادمة...", nextAction: 'SHOW_END' }), 3000);
         }
 
         function playAgain(choice) {
@@ -745,8 +834,10 @@
                 alert("صاحب الغرفة هو من يقرر");
                 return;
             }
-            // تهيئة اللاعبين للجولة الجديدة
-            gameState.players.forEach(p => { p.hasConfirmedRole = false; p.voteTarget = null; });
+            // تصفير بيانات الجولة
+            gameState.players.forEach(p => { p.hasConfirmedRole = false; p.voteTarget = null; p.hasVotedCat = false; });
+            gameState.catVotes = {};
+            hostFlags.qaStarted = false; // تصفير قفل المزامنة
             broadcastState();
             
             if(choice === 'change') {
